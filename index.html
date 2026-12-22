@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#7F1D1D" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>小满大人专属 · 甜蜜审判大转盘</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎡</text></svg>" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <!-- 全屏彩带粒子画布 -->
+  <canvas id="confettiCanvas" aria-hidden="true"></canvas>
+
+  <!-- 顶部街机导航栏 -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-logo" aria-hidden="true">🎡</span>
+      <div class="brand-text">
+        <h1>甜蜜审判大转盘</h1>
+        <p>5大刑种 · 72条哄对象求生欲酷刑</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="soundToggleBtn" class="pill-btn" type="button" title="切换音效">
+        <span id="soundIcon">🔊</span>
+        <span class="hide-xs">音效</span>
+      </button>
+      <button id="openPoolBtn" class="pill-btn" type="button">
+        <span>📜</span>
+        <span>题库 <b id="poolCountBadge">72</b></span>
+      </button>
+      <button id="scrollToLedgerBtn" class="pill-btn pill-gold" type="button">
+        <span>📒</span>
+        <span>账本 <b id="ledgerCountBadge">0</b></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 主舞台：PC双栏 / 手机单栏自适应 -->
+  <main class="stage-grid">
+    <!-- 左侧核心大转盘区 -->
+    <section class="wheel-arena" aria-label="惩罚大转盘">
+      <div class="arena-crown-plaque">
+        <span>👑 小满大人专属 👑</span>
+      </div>
+
+      <!-- 三大趣味玩法切换 -->
+      <div class="mode-tabs" role="tablist" aria-label="转盘玩法模式">
+        <button class="mode-tab active" data-mode="two-stage" role="tab" aria-selected="true" type="button">
+          <span class="tab-emoji">🔥</span>
+          <span>宿命双连抽</span>
+        </button>
+        <button class="mode-tab" data-mode="category" role="tab" aria-selected="false" type="button">
+          <span class="tab-emoji">🎯</span>
+          <span>分类直抽</span>
+        </button>
+        <button class="mode-tab" data-mode="chaos" role="tab" aria-selected="false" type="button">
+          <span class="tab-emoji">🌪️</span>
+          <span>全池盲盒</span>
+        </button>
+      </div>
+
+      <!-- 动态子栏：步骤条 / 分类胶囊 / 盲盒洗牌 -->
+      <div id="contextBar" class="context-bar"></div>
+
+      <!-- 实时指针瞄准显示器 (HUD) -->
+      <div class="pointer-hud" id="pointerHud">
+        <span class="hud-tag" id="hudTag">🎯 当前瞄准</span>
+        <span class="hud-text" id="hudText">按住按钮蓄力发射，或直接用手指拨动转盘！</span>
+      </div>
+
+      <!-- 游艺机霓虹灯圈大转盘 -->
+      <div class="wheel-stage-wrap">
+        <div class="wheel-cabinet" id="wheelCabinet">
+          <!-- 24颗跑马灯珠由JS渲染 -->
+          <div class="marquee-ring" id="marqueeRing" aria-hidden="true"></div>
+
+          <!-- 顶部物理撞针拨片 -->
+          <div class="wheel-clapper" id="wheelClapper" aria-hidden="true">
+            <svg viewBox="0 0 64 82" width="52" height="66">
+              <defs>
+                <linearGradient id="clapperGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#FDE047" />
+                  <stop offset="55%" stop-color="#F59E0B" />
+                  <stop offset="100%" stop-color="#B45309" />
+                </linearGradient>
+              </defs>
+              <circle cx="32" cy="18" r="15" fill="#78350F" stroke="#FDE047" stroke-width="4" />
+              <path d="M18 24 L46 24 L35 76 C33.8 80 30.2 80 29 76 Z" fill="url(#clapperGrad)" stroke="#FFFBEB" stroke-width="3" />
+              <circle cx="32" cy="18" r="6" fill="#FEF08A" />
+            </svg>
+          </div>
+
+          <!-- 高清 Canvas 转盘 -->
+          <canvas id="wheelCanvas" width="520" height="520"></canvas>
+
+          <!-- 中心蓄力发射枢纽 -->
+          <button id="centerSpinBtn" class="center-hub-btn" type="button" aria-label="长按蓄力旋转转盘">
+            <svg class="charge-ring-svg" viewBox="0 0 120 120">
+              <circle class="charge-ring-bg" cx="60" cy="60" r="54" />
+              <circle id="chargeRingBar" class="charge-ring-bar" cx="60" cy="60" r="54" />
+            </svg>
+            <span class="hub-main" id="hubMainText">开转</span>
+            <span class="hub-sub" id="hubSubText">长按蓄力</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 蓄力能量条 + 主街机发射按钮 -->
+      <div class="arena-controls">
+        <div class="power-meter" id="powerMeter" aria-hidden="true">
+          <div class="power-meter-fill" id="powerMeterFill"></div>
+          <span class="power-meter-label" id="powerMeterLabel">⚡ 按住下方按钮蓄力，或直接在转盘上滑动拨盘</span>
+        </div>
+
+        <div class="control-btn-row">
+          <button id="mainSpinBtn" class="arcade-spin-btn" type="button">
+            <span class="btn-icon">🚀</span>
+            <span id="mainSpinBtnText">按住蓄力 · 松手开转</span>
+          </button>
+          <button id="quickActionBtn" class="arcade-sec-btn" type="button" title="随机换盘/洗牌">
+            <span id="quickActionText">🎲 随机换类</span>
+          </button>
+        </div>
+        <p class="gesture-tip">💡 趣味操控：支持 <b>手指/鼠标直接拨动转盘</b>、<b>长按蓄力暴走</b><span class="hide-mobile">、<b>空格键蓄力</b></span>，点击扇区可预览全文</p>
+      </div>
+    </section>
+
+    <!-- 右侧情报与惩罚账本栏 -->
+    <aside class="side-panel">
+      <!-- 当前刑种卡片与趣味开关 -->
+      <div class="panel-card info-card">
+        <div class="info-header" id="sideCategoryHeader">
+          <div class="info-badge" id="sideEmoji">🔥</div>
+          <div class="info-titles">
+            <h2 id="sideTitle">宿命双连抽模式</h2>
+            <p id="sideSubtitle">先转出5大刑种之一，再抽取具体惩罚，刺激翻倍！</p>
+          </div>
+        </div>
+
+        <!-- 五大刑种速览矩阵 -->
+        <div class="cat-mini-grid" id="catMiniGrid"></div>
+
+        <!-- 趣味规则开关 -->
+        <div class="rules-box">
+          <label class="switch-row">
+            <span class="switch-label">
+              <strong>🚫 抽中后本轮不重复</strong>
+              <small>已抽中的惩罚暂时移出转盘，避免连撞</small>
+            </span>
+            <input type="checkbox" id="noRepeatToggle" />
+            <span class="slider"></span>
+          </label>
+
+          <label class="switch-row">
+            <span class="switch-label">
+              <strong>🏅 混入1格「免死金牌」彩蛋</strong>
+              <small>绝境逢生！转中免死金牌可直接逃过一劫</small>
+            </span>
+            <input type="checkbox" id="mercySliceToggle" />
+            <span class="slider"></span>
+          </label>
+
+          <div id="drawnResetRow" class="drawn-reset-row hidden">
+            <span id="drawnCountInfo">本轮已剔除 0 条已抽惩罚</span>
+            <button id="resetDrawnBtn" class="mini-link-btn" type="button">全部恢复</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 惩罚执行账本 -->
+      <div class="panel-card ledger-card" id="ledgerSection">
+        <div class="card-title-row">
+          <div>
+            <h3>📒 惩罚执行账本</h3>
+            <p class="card-sub">画押认罚的记录自动存档，赖账是不可能的</p>
+          </div>
+          <button id="clearDoneLedgerBtn" class="mini-outline-btn" type="button">清理已完结</button>
+        </div>
+        <div id="ledgerList" class="ledger-list"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 弹窗 1：惩罚裁决书（结果揭晓 + 求饶硬币 + 计时器 + 盖章画押） -->
+  <div id="resultModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="resultModalTitle">
+    <div class="modal-card decree-card" id="decreeCard">
+      <button class="modal-close" id="closeResultBtn" type="button" aria-label="关闭">✕</button>
+
+      <div class="decree-top-ribbon">👑 小 满 大 人 专 属 · 审 判 裁 决 令 👑</div>
+
+      <div id="doublePenaltyBanner" class="double-penalty-banner hidden">
+        ⚡ 求饶硬币反面！罪加一等 · 这是追加的第 2 条惩罚！
+      </div>
+
+      <div class="decree-meta">
+        <span class="decree-cat-pill" id="resCategoryPill">💸 破财型</span>
+        <span class="decree-stars" id="resStars">🔥🔥🔥🔥</span>
+      </div>
+
+      <h2 id="resultModalTitle" class="decree-short-title">🛒 清空购物车</h2>
+
+      <div class="decree-content-box">
+        <p id="resFullText" class="decree-full-text">清空我的购物车</p>
+        <!-- 盖章动画层 -->
+        <div id="decreeStamp" class="decree-stamp hidden" aria-hidden="true">
+          <div class="stamp-inner">
+            <span>甘愿受罚</span>
+            <small>★ 绝不反悔 ★</small>
+          </div>
+        </div>
+      </div>
+
+      <!-- 专属限时行刑倒计时器 -->
+      <div id="timerWidget" class="timer-widget hidden">
+        <div class="timer-info">
+          <span>⏱️ 限时挑战倒计时</span>
+          <strong id="timerDisplay">03:00</strong>
+        </div>
+        <div class="timer-btns">
+          <button id="timerStartBtn" class="mini-arcade-btn" type="button">▶️ 开始</button>
+          <button id="timerResetBtn" class="mini-arcade-btn secondary" type="button">🔄 卡壳重来</button>
+        </div>
+      </div>
+
+      <!-- 50/50 命运求饶硬币互动区 -->
+      <div id="mercyCoinBox" class="mercy-coin-box">
+        <div class="coin-row">
+          <div class="coin-3d" id="mercyCoinVisual">🪙</div>
+          <div class="coin-desc">
+            <strong>不敢执行？抛一枚「求饶命运硬币」！</strong>
+            <p id="mercyCoinStatus">正面：小满大人开恩免费重抽 ｜ 反面：求饶失败，罪加一等连罚两条！</p>
+          </div>
+        </div>
+        <button id="flipCoinBtn" class="coin-btn" type="button">🎲 搏一把！抛求饶硬币 (50%免死)</button>
+      </div>
+
+      <!-- 底部操作按钮 -->
+      <div class="decree-actions">
+        <button id="acceptStampBtn" class="primary-stamp-btn" type="button">
+          👆 按手印画押认罚（记入账本）
+        </button>
+        <div class="decree-sub-actions">
+          <button id="makePosterBtn" class="sub-action-btn" type="button">📸 生成判决书图片</button>
+          <button id="copyTextBtn" class="sub-action-btn" type="button">📋 复制文案</button>
+          <button id="spinAgainBtn" class="sub-action-btn highlight" type="button">🔄 再转一次</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗 2：判决书分享海报预览 -->
+  <div id="posterModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="判决书海报预览">
+    <div class="modal-card poster-modal-card">
+      <button class="modal-close" id="closePosterBtn" type="button" aria-label="关闭">✕</button>
+      <h3>📸 甜蜜惩罚判决书已生成</h3>
+      <p class="poster-tip">手机端可直接 <b>长按下方图片保存</b> 发给对方，电脑端点击下方按钮下载</p>
+      <div class="poster-img-wrap">
+        <img id="posterPreviewImg" alt="甜蜜惩罚判决书海报" />
+      </div>
+      <div class="poster-actions">
+        <a id="downloadPosterLink" class="primary-stamp-btn" download="甜蜜惩罚判决书.png">💾 下载高清判决书图片</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗 3：全部72条题库浏览与自定义编辑器 -->
+  <div id="poolModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="惩罚题库管理">
+    <div class="modal-card pool-modal-card">
+      <div class="pool-modal-header">
+        <div>
+          <h3>📜 惩罚题库管理（支持自定义增删）</h3>
+          <p>勾选/取消可临时启用或屏蔽某条惩罚，自动保存在本地浏览器</p>
+        </div>
+        <button class="modal-close static-close" id="closePoolBtn" type="button" aria-label="关闭">✕</button>
+      </div>
+
+      <!-- 分类筛选栏 -->
+      <div class="pool-filter-tabs" id="poolFilterTabs"></div>
+
+      <!-- 新增自定义惩罚表单 -->
+      <form id="addCustomForm" class="add-custom-form">
+        <select id="customCatSelect" aria-label="选择所属类型">
+          <option value="money">💸 破财型</option>
+          <option value="wulitou">🤪 无厘头型</option>
+          <option value="labor">🧹 苦力型</option>
+          <option value="cute">🐷 卖萌型</option>
+          <option value="social">🙈 社死型</option>
+        </select>
+        <input id="customTextInput" type="text" maxlength="48" placeholder="输入你们专属的惩罚内容（如：给我剥十只虾）..." required />
+        <button type="submit" class="mini-arcade-btn">+ 添加</button>
+      </form>
+
+      <!-- 题库列表 -->
+      <div id="poolItemsList" class="pool-items-list"></div>
+
+      <div class="pool-modal-footer">
+        <span id="poolSummaryText">当前已启用 72 / 72 条惩罚</span>
+        <div class="pool-footer-btns">
+          <button id="toggleAllCatBtn" class="mini-outline-btn" type="button">本类全选/反选</button>
+          <button id="resetDefaultPoolBtn" class="mini-outline-btn danger" type="button">恢复默认72条</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 轻提示 Toast -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="./js/data.js"></script>
+  <script src="./js/audio.js"></script>
+  <script src="./js/poster.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
