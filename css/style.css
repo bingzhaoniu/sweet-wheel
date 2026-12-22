@@ -1408,6 +1408,11 @@ button, input, select {
   box-shadow: 0 5px 0 #065F46;
 }
 
+.primary-stamp-btn:disabled:not(.stamped) {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
 .decree-sub-actions {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

@@ -904,9 +904,11 @@
     els.resultModalTitle.textContent = slice.short;
     els.resFullText.textContent = slice.text;
 
-    // 重置印章状态
+    // 重置印章与按钮事件状态（防止上一次抛硬币残留自定义 onclick）
     els.decreeStamp.classList.add('hidden');
     els.acceptStampBtn.classList.remove('stamped');
+    els.acceptStampBtn.disabled = false;
+    els.flipCoinBtn.onclick = handleFlipMercyCoin;
 
     if (slice.isMercy) {
       els.acceptStampBtn.textContent = '🥳 谢小满大人不杀之恩！（关闭）';
@@ -978,7 +980,16 @@
     window.soundEngine.playStamp();
     els.decreeStamp.classList.remove('hidden');
     els.acceptStampBtn.classList.add('stamped');
-    els.acceptStampBtn.textContent = '✅ 已画押存档至惩罚账本';
+    els.acceptStampBtn.textContent = silentToast
+      ? '✅ 求饶失败 · 已强制画押入账'
+      : '✅ 已画押存档至惩罚账本';
+
+    // 主动签字画押后，锁定求饶硬币（「落印无悔」，不可再抛硬币反悔）
+    if (!silentToast) {
+      els.flipCoinBtn.disabled = true;
+      els.flipCoinBtn.textContent = '🔒 已画押认罚，落印无悔不可求饶';
+      els.mercyCoinStatus.textContent = '已按手印认罚入账，愿赌服输，请乖乖找小满大人领罚！';
+    }
 
     const record = {
       uid: 'rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
@@ -1007,9 +1018,11 @@
 
   // 50/50 命运求饶硬币逻辑
   function handleFlipMercyCoin() {
-    if (state.coinFlippedThisTurn || !state.currentResult) return;
+    // 已签字画押后严禁再抛硬币求饶
+    if (state.currentStamped || state.coinFlippedThisTurn || !state.currentResult) return;
     state.coinFlippedThisTurn = true;
     els.flipCoinBtn.disabled = true;
+    els.acceptStampBtn.disabled = true;
 
     window.soundEngine.playCoinSpin();
     els.mercyCoinVisual.classList.remove('flipping');
@@ -1021,11 +1034,13 @@
 
     setTimeout(() => {
       if (isHeads) {
-        // 正面：免除本次惩罚！
+        // 正面：免除本次惩罚！同时锁死画押按钮防止误把已作废惩罚记入账本
         els.mercyCoinVisual.textContent = '👑';
         els.mercyCoinStatus.textContent = '🎉【正面 · 小满大人开恩】求饶成功！本条惩罚作废，免费重抽！';
         els.flipCoinBtn.textContent = '✨ 求饶成功！点击立即免费重抽';
         els.flipCoinBtn.disabled = false;
+        els.acceptStampBtn.textContent = '👑 已获小满大人特赦免罚';
+        els.acceptStampBtn.disabled = true;
         window.soundEngine.playWinFanfare();
         ConfettiSystem.burst(['👑', '✨', '🍀', '🎉'], 35);
 
@@ -1048,6 +1063,7 @@
         window.soundEngine.playFailTrombone();
 
         stampAndRecordCurrent(true);
+        els.acceptStampBtn.disabled = true;
         state.pendingExtraSpin = true;
 
         els.flipCoinBtn.onclick = () => {
